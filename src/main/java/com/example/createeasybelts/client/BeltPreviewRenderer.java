@@ -6,47 +6,59 @@ import com.example.createeasybelts.belt.BeltPlacer;
 import com.example.createeasybelts.data.EasyBeltSelection;
 import com.example.createeasybelts.data.ModAttachments;
 import com.example.createeasybelts.event.BeltInteractionHandler;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.simibubi.create.AllItems;
 import com.simibubi.create.content.kinetics.belt.item.BeltConnectorItem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import org.joml.Vector3f;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
- * Renders a client-side wireframe preview of the planned shafts and belts
- * while the player has an active Easy Belt start selection.
+ * Spawns client-side vanilla dust particles in a continuous line to preview
+ * the start marker, planned shafts, and belt segments.
  */
 @EventBusSubscriber(modid = CreateEasyBelts.ID, value = Dist.CLIENT)
 public final class BeltPreviewRenderer {
+
+    private static final double PARTICLE_STEP = 0.25;
+
+    private static final DustParticleOptions START_PARTICLE =
+            new DustParticleOptions(new Vector3f(0.2f, 0.9f, 1.0f), 1.3f);
+    private static final DustParticleOptions VALID_BELT_PARTICLE =
+            new DustParticleOptions(new Vector3f(0.25f, 0.95f, 0.35f), 0.9f);
+    private static final DustParticleOptions VALID_SHAFT_PARTICLE =
+            new DustParticleOptions(new Vector3f(1.0f, 0.85f, 0.2f), 1.3f);
+    private static final DustParticleOptions INVALID_PARTICLE =
+            new DustParticleOptions(new Vector3f(1.0f, 0.25f, 0.25f), 0.95f);
+
+    private static int tickCounter = 0;
 
     private BeltPreviewRenderer() {
     }
 
     @SubscribeEvent
-    public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+    public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        Player player = mc.player;
+        Level level = mc.level;
+        if (player == null || level == null || mc.isPaused()) {
             return;
         }
 
-        Minecraft mc = Minecraft.getInstance();
-        Player player = mc.player;
-        if (player == null || mc.level == null) {
+        if (++tickCounter % 2 != 0) {
             return;
         }
 
@@ -62,62 +74,61 @@ public final class BeltPreviewRenderer {
         }
 
         EasyBeltSelection selection = selectionOpt.get();
-        PoseStack poseStack = event.getPoseStack();
-        Vec3 cameraPos = event.getCamera().getPosition();
-        MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
-        VertexConsumer consumer = bufferSource.getBuffer(RenderType.lines());
+        spawnPoint(level, Vec3.atCenterOf(selection.startPos()), START_PARTICLE);
 
-        poseStack.pushPose();
-        poseStack.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
-
-        // Highlight the start position in cyan
-        renderBox(poseStack, consumer, selection.startPos(), 0.02, 0.2f, 0.9f, 1.0f, 0.95f);
-
-        if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
-            BlockPos clicked = hit.getBlockPos();
-            BlockState clickedState = mc.level.getBlockState(clicked);
-            BlockPos targetPos = BeltInteractionHandler.resolveTargetPos(mc.level, clicked, hit.getDirection(), clickedState);
-
-            BeltPathPlanner.BeltPlan plan = BeltPathPlanner.plan(
-                    selection.startPos(),
-                    targetPos,
-                    selection.preferredDir(),
-                    BeltConnectorItem.maxLength()
-            );
-
-            if (plan.isValid()) {
-                BeltPlacer.ValidationResult validation = BeltPlacer.validate(mc.level, player, plan);
-                float r = validation.valid() ? 0.25f : 1.0f;
-                float g = validation.valid() ? 0.95f : 0.25f;
-                float b = validation.valid() ? 0.35f : 0.25f;
-
-                for (BeltPathPlanner.BeltSegment segment : plan.segments()) {
-                    for (BlockPos pos : segment.blocks()) {
-                        boolean isShaft = pos.equals(segment.from()) || pos.equals(segment.to());
-                        double inflate = isShaft ? 0.015 : -0.12;
-                        renderBox(poseStack, consumer, pos, inflate, r, g, b, 0.85f);
-                    }
-                }
-            } else {
-                renderBox(poseStack, consumer, targetPos, 0.01, 1.0f, 0.25f, 0.25f, 0.9f);
-            }
+        if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+            return;
         }
 
-        poseStack.popPose();
-        bufferSource.endBatch(RenderType.lines());
+        BlockPos clicked = hit.getBlockPos();
+        BlockState clickedState = level.getBlockState(clicked);
+        BlockPos targetPos = BeltInteractionHandler.resolveTargetPos(level, clicked, hit.getDirection(), clickedState);
+
+        BeltPathPlanner.BeltPlan plan = BeltPathPlanner.plan(
+                selection.startPos(),
+                targetPos,
+                selection.preferredDir(),
+                BeltConnectorItem.maxLength()
+        );
+
+        if (!plan.isValid()) {
+            spawnPoint(level, Vec3.atCenterOf(targetPos), INVALID_PARTICLE);
+            return;
+        }
+
+        boolean valid = BeltPlacer.validate(level, player, plan).valid();
+        DustParticleOptions lineParticle = valid ? VALID_BELT_PARTICLE : INVALID_PARTICLE;
+        DustParticleOptions shaftParticle = valid ? VALID_SHAFT_PARTICLE : INVALID_PARTICLE;
+
+        List<BeltPathPlanner.BeltSegment> segments = plan.segments();
+        for (int i = 0; i < segments.size(); i++) {
+            BeltPathPlanner.BeltSegment segment = segments.get(i);
+            Vec3 from = Vec3.atCenterOf(segment.from());
+            Vec3 to = Vec3.atCenterOf(segment.to());
+
+            spawnLine(level, from, to, lineParticle);
+            spawnPoint(level, from, shaftParticle);
+            spawnPoint(level, to, shaftParticle);
+
+            // Bridge the 1-block handoff between consecutive segments so the preview forms one continuous line
+            if (i + 1 < segments.size()) {
+                Vec3 nextFrom = Vec3.atCenterOf(segments.get(i + 1).from());
+                spawnLine(level, to, nextFrom, lineParticle);
+            }
+        }
     }
 
-    private static void renderBox(
-            PoseStack poseStack,
-            VertexConsumer consumer,
-            BlockPos pos,
-            double inflate,
-            float r,
-            float g,
-            float b,
-            float a
-    ) {
-        AABB box = new AABB(pos).inflate(inflate);
-        LevelRenderer.renderLineBox(poseStack, consumer, box, r, g, b, a);
+    private static void spawnLine(Level level, Vec3 from, Vec3 to, DustParticleOptions particle) {
+        double distance = from.distanceTo(to);
+        int steps = Math.max(1, (int) Math.ceil(distance / PARTICLE_STEP));
+        for (int i = 0; i <= steps; i++) {
+            double t = (double) i / steps;
+            Vec3 point = from.lerp(to, t);
+            spawnPoint(level, point, particle);
+        }
+    }
+
+    private static void spawnPoint(Level level, Vec3 point, DustParticleOptions particle) {
+        level.addParticle(particle, point.x, point.y, point.z, 0.0, 0.0, 0.0);
     }
 }
