@@ -1,23 +1,30 @@
 # Create Easy Belts
 
-A **Minecraft 1.21.1 (NeoForge)** addon for **Create 6.0** that lets you place Mechanical Belts—and the Shafts supporting them—in two clicks, including 90° turns.
+A **Minecraft 1.21.1 (NeoForge)** addon for **Create 6.0** that brings Satisfactory-style two-click building to Create factories—auto-placing shafts, belts, funnels, chutes, and fluid pipes with a live particle preview and Create-native cost HUD.
 
 ## Features
 
-- **Two-Click Belt & Shaft Placement**: Hold Create's **Mechanical Belt** (`create:belt_connector`), right-click where you want the belt to start, and right-click where you want it to end. The mod automatically places properly oriented **Shafts** and connects them with **Mechanical Belts**.
-- **90° Turns**: Click two diagonally offset points on the same Y level to place an L-shaped two-belt turn. The first belt stops one block before the corner and the second belt occupies the corner so items flow smoothly from start to finish.
-- **Straight & 45° Sloped Belts**: Supports horizontal straight belts and 45° sloped belts, respecting Create's `maxBeltLength` config.
-- **Vanilla Compatible**: Clicking an existing Shaft with no active Easy Belt selection still uses Create's standard shaft-to-shaft belt linking. Existing matching shafts along endpoints are reused automatically.
-- **Survival Mode Support**: Validates obstructions and consumes the exact number of Shafts and Mechanical Belts required from your inventory (no partial placement on failure).
-- **Live Wireframe Preview**: Highlights the start position (cyan) and previews the planned shafts and belt segments (green when valid, red when obstructed or missing items).
-- **Quick Cancel**: Sneak + Right-Click in the air (or switch away from the Mechanical Belt) to clear the active selection.
+### Two-Click Mechanical Belts
+- **Auto-Shafts & Belts**: Hold Create's **Mechanical Belt** (`create:belt_connector`), right-click the start position, and right-click the end position. Properly oriented **Shafts** are placed automatically and connected with **Mechanical Belts**.
+- **Infinite-Length Belt Chaining**: Paths longer than Create's `maxBeltLength` config (default 20 blocks) are automatically split into chained segments end-to-end.
+- **90° Turns**: Click diagonally offset points on the same Y level to place an L-shaped two-belt turn where the second belt occupies the corner so items flow smoothly from start to finish.
+- **Sloped & Slope-to-Straight Paths**: Supports 45° slopes (up or down), slope-then-straight transitions, and 3D sloped turns.
+- **Auto-Funnels**: Right-clicking a horizontal face of a chest, barrel, depot, basin, or machine automatically places an **Andesite or Brass Funnel** (extracting at the start, inserting at the end) if available in your inventory.
+- **Funnel-Below Targeting**: Right-clicking an existing Funnel with a Mechanical Belt targets the block directly below the funnel.
+- **Vanilla Compatible**: Clicking an existing Shaft with no active selection uses Create's standard belt linking, and existing matching shafts at endpoints are reused.
 
-## Usage
+### Two-Click Chute Stacks
+- Hold **Chutes** (`create:chute`), **Sneak + Right-Click** the start block, then **Right-Click** vertically above or below to place a full vertical chute column in one action.
 
-1. Hold a **Mechanical Belt** (and **Shafts** in Survival mode).
-2. **Right-click** a block to set the start position.
-3. Aim at the destination and **right-click** to place the shafts and belt(s).
-4. *(Optional)* **Sneak + Right-click** in the air to cancel your selection.
+### Two-Click Fluid Pipes
+- Hold **Fluid Pipes** (`create:fluid_pipe`), **Sneak + Right-Click** the start block, then **Right-Click** the destination to route straight, L-turn, or 3D pipe runs.
+- Automatically inserts oriented **Mechanical Pumps** every 16 straight blocks when pumps are available in your inventory.
+
+### Preview, Cost HUD & Controls
+- **Continuous Particle Preview**: Shows a continuous vanilla dust particle line (cyan start, gold endpoints/pumps, green valid path, red invalid/obstructed).
+- **Create-Style Cost HUD**: Displays required item counts above the hotbar using Create's `HOTSLOT` frames and `Can Connect ✔` / error status.
+- **Survival Mode Safe**: Validates obstructions and inventory before placing (no partial placements), consuming exact item counts.
+- **Quick Cancel**: **Sneak + Right-Click** in the air or switch away from the active item to clear your selection.
 
 ## Building & Testing
 
