@@ -8,19 +8,21 @@ import com.simibubi.create.content.kinetics.simpleRelays.ShaftBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 /**
- * Validates world obstructions and player inventory, then places the shafts
- * and Create belts described by a {@link BeltPathPlanner.BeltPlan}.
+ * Validates world obstructions and player inventory, then places the shafts,
+ * Create belts, and optional auto-funnels described by a {@link BeltPathPlanner.BeltPlan}.
  */
 public final class BeltPlacer {
 
@@ -31,19 +33,23 @@ public final class BeltPlacer {
             boolean valid,
             int requiredShafts,
             int requiredBelts,
+            int requiredFunnels,
+            Optional<Item> funnelItem,
             List<PlacementCost.ItemRequirement> costs,
             Optional<String> errorMessage
     ) {
         public static ValidationResult ok(
                 int requiredShafts,
                 int requiredBelts,
+                int requiredFunnels,
+                Optional<Item> funnelItem,
                 List<PlacementCost.ItemRequirement> costs
         ) {
-            return new ValidationResult(true, requiredShafts, requiredBelts, costs, Optional.empty());
+            return new ValidationResult(true, requiredShafts, requiredBelts, requiredFunnels, funnelItem, costs, Optional.empty());
         }
 
         public static ValidationResult fail(String message, List<PlacementCost.ItemRequirement> costs) {
-            return new ValidationResult(false, 0, 0, costs, Optional.of(message));
+            return new ValidationResult(false, 0, 0, 0, Optional.empty(), costs, Optional.of(message));
         }
 
         public static ValidationResult fail(String message) {
@@ -52,6 +58,15 @@ public final class BeltPlacer {
     }
 
     public static ValidationResult validate(Level level, Player player, BeltPathPlanner.BeltPlan plan) {
+        return validate(level, player, plan, List.of());
+    }
+
+    public static ValidationResult validate(
+            Level level,
+            Player player,
+            BeltPathPlanner.BeltPlan plan,
+            List<FunnelHelper.FunnelPlacement> funnels
+    ) {
         if (!plan.isValid()) {
             return ValidationResult.fail(plan.errorMessage().orElse("Invalid belt path."));
         }
@@ -90,10 +105,19 @@ public final class BeltPlacer {
         int availableShafts = PlacementCost.countInInventory(player.getInventory(), AllBlocks.SHAFT.asItem());
         int availableBelts = PlacementCost.countInInventory(player.getInventory(), AllItems.BELT_CONNECTOR.get());
 
-        List<PlacementCost.ItemRequirement> costs = List.of(
-                new PlacementCost.ItemRequirement(AllBlocks.SHAFT.asItem(), requiredShafts, availableShafts, creative),
-                new PlacementCost.ItemRequirement(AllItems.BELT_CONNECTOR.get(), requiredBelts, availableBelts, creative)
-        );
+        // Count funnels only if player has funnels available (funnels are optional convenience)
+        Optional<Item> funnelItem = funnels.isEmpty() ? Optional.empty() : FunnelHelper.findAvailableFunnelItem(player);
+        int availableFunnels = funnelItem.map(item -> PlacementCost.countInInventory(player.getInventory(), item)).orElse(0);
+        int funnelsToPlace = funnelItem.isPresent()
+                ? (creative ? funnels.size() : Math.min(funnels.size(), availableFunnels))
+                : 0;
+
+        List<PlacementCost.ItemRequirement> costs = new ArrayList<>();
+        costs.add(new PlacementCost.ItemRequirement(AllBlocks.SHAFT.asItem(), requiredShafts, availableShafts, creative));
+        costs.add(new PlacementCost.ItemRequirement(AllItems.BELT_CONNECTOR.get(), requiredBelts, availableBelts, creative));
+        if (funnelsToPlace > 0 && funnelItem.isPresent()) {
+            costs.add(new PlacementCost.ItemRequirement(funnelItem.get(), funnelsToPlace, availableFunnels, creative));
+        }
 
         if (!creative && (availableShafts < requiredShafts || availableBelts < requiredBelts)) {
             return ValidationResult.fail(
@@ -102,11 +126,16 @@ public final class BeltPlacer {
             );
         }
 
-        return ValidationResult.ok(requiredShafts, requiredBelts, costs);
+        return ValidationResult.ok(requiredShafts, requiredBelts, funnelsToPlace, funnelItem, List.copyOf(costs));
     }
 
-    public static ValidationResult tryPlace(Level level, Player player, BeltPathPlanner.BeltPlan plan) {
-        ValidationResult validation = validate(level, player, plan);
+    public static ValidationResult tryPlace(
+            Level level,
+            Player player,
+            BeltPathPlanner.BeltPlan plan,
+            List<FunnelHelper.FunnelPlacement> funnels
+    ) {
+        ValidationResult validation = validate(level, player, plan, funnels);
         if (!validation.valid()) {
             return validation;
         }
@@ -122,6 +151,16 @@ public final class BeltPlacer {
                         + segment.from().toShortString() + " and " + segment.to().toShortString() + ".");
             }
             BeltConnectorItem.createBelts(level, segment.from(), segment.to());
+        }
+
+        if (validation.funnelItem().isPresent() && validation.requiredFunnels() > 0) {
+            Item item = validation.funnelItem().get();
+            for (int i = 0; i < validation.requiredFunnels(); i++) {
+                FunnelHelper.placeFunnel(level, funnels.get(i), item);
+            }
+            if (!player.isCreative()) {
+                PlacementCost.consumeFromInventory(player.getInventory(), item, validation.requiredFunnels());
+            }
         }
 
         if (!player.isCreative()) {

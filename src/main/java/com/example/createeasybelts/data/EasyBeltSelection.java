@@ -1,29 +1,49 @@
 package com.example.createeasybelts.data;
 
+import com.example.createeasybelts.belt.FunnelHelper;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
+import java.util.Optional;
+
 /**
  * Stores the player's pending two-click start position, tool mode,
- * and horizontal look direction between the first and second right-click.
+ * horizontal look direction, and optional start funnel placement.
  */
-public record EasyBeltSelection(ToolMode mode, BlockPos startPos, Direction preferredDir) {
+public record EasyBeltSelection(
+        ToolMode mode,
+        BlockPos startPos,
+        Direction preferredDir,
+        Optional<FunnelHelper.FunnelPlacement> startFunnel
+) {
 
     public enum ToolMode {
         BELT,
-        CHUTE;
+        CHUTE,
+        PIPE;
 
         public static final StreamCodec<ByteBuf, ToolMode> STREAM_CODEC =
                 ByteBufCodecs.VAR_INT.map(i -> values()[i], Enum::ordinal);
     }
 
+    private static final StreamCodec<ByteBuf, FunnelHelper.FunnelPlacement> FUNNEL_STREAM_CODEC =
+            StreamCodec.composite(
+                    BlockPos.STREAM_CODEC, FunnelHelper.FunnelPlacement::funnelPos,
+                    Direction.STREAM_CODEC, FunnelHelper.FunnelPlacement::facing,
+                    ByteBufCodecs.BOOL, FunnelHelper.FunnelPlacement::extracting,
+                    ByteBufCodecs.BOOL, FunnelHelper.FunnelPlacement::beltFunnel,
+                    BlockPos.STREAM_CODEC, FunnelHelper.FunnelPlacement::beltEndpointPos,
+                    FunnelHelper.FunnelPlacement::new
+            );
+
     public static final StreamCodec<ByteBuf, EasyBeltSelection> STREAM_CODEC = StreamCodec.composite(
             ToolMode.STREAM_CODEC, EasyBeltSelection::mode,
             BlockPos.STREAM_CODEC, EasyBeltSelection::startPos,
             Direction.STREAM_CODEC, EasyBeltSelection::preferredDir,
+            ByteBufCodecs.optional(FUNNEL_STREAM_CODEC), EasyBeltSelection::startFunnel,
             EasyBeltSelection::new
     );
 }
