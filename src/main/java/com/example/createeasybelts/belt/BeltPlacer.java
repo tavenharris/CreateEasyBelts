@@ -1,21 +1,20 @@
 package com.example.createeasybelts.belt;
 
+import com.example.createeasybelts.data.PlacementCost;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.AllItems;
 import com.simibubi.create.content.kinetics.belt.item.BeltConnectorItem;
 import com.simibubi.create.content.kinetics.simpleRelays.ShaftBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -32,14 +31,23 @@ public final class BeltPlacer {
             boolean valid,
             int requiredShafts,
             int requiredBelts,
+            List<PlacementCost.ItemRequirement> costs,
             Optional<String> errorMessage
     ) {
-        public static ValidationResult ok(int requiredShafts, int requiredBelts) {
-            return new ValidationResult(true, requiredShafts, requiredBelts, Optional.empty());
+        public static ValidationResult ok(
+                int requiredShafts,
+                int requiredBelts,
+                List<PlacementCost.ItemRequirement> costs
+        ) {
+            return new ValidationResult(true, requiredShafts, requiredBelts, costs, Optional.empty());
+        }
+
+        public static ValidationResult fail(String message, List<PlacementCost.ItemRequirement> costs) {
+            return new ValidationResult(false, 0, 0, costs, Optional.of(message));
         }
 
         public static ValidationResult fail(String message) {
-            return new ValidationResult(false, 0, 0, Optional.of(message));
+            return fail(message, List.of());
         }
     }
 
@@ -77,18 +85,24 @@ public final class BeltPlacer {
 
         int requiredShafts = shaftsToPlace.size();
         int requiredBelts = plan.segments().size();
+        boolean creative = player.isCreative();
 
-        if (!player.isCreative()) {
-            int availableShafts = countItem(player.getInventory(), AllBlocks.SHAFT.asItem());
-            int availableBelts = countItem(player.getInventory(), AllItems.BELT_CONNECTOR.get());
-            if (availableShafts < requiredShafts || availableBelts < requiredBelts) {
-                return ValidationResult.fail(
-                        "Need " + requiredShafts + " Shaft(s) and " + requiredBelts + " Belt(s)."
-                );
-            }
+        int availableShafts = PlacementCost.countInInventory(player.getInventory(), AllBlocks.SHAFT.asItem());
+        int availableBelts = PlacementCost.countInInventory(player.getInventory(), AllItems.BELT_CONNECTOR.get());
+
+        List<PlacementCost.ItemRequirement> costs = List.of(
+                new PlacementCost.ItemRequirement(AllBlocks.SHAFT.asItem(), requiredShafts, availableShafts, creative),
+                new PlacementCost.ItemRequirement(AllItems.BELT_CONNECTOR.get(), requiredBelts, availableBelts, creative)
+        );
+
+        if (!creative && (availableShafts < requiredShafts || availableBelts < requiredBelts)) {
+            return ValidationResult.fail(
+                    "Need " + requiredShafts + " Shaft(s) and " + requiredBelts + " Belt(s).",
+                    costs
+            );
         }
 
-        return ValidationResult.ok(requiredShafts, requiredBelts);
+        return ValidationResult.ok(requiredShafts, requiredBelts, costs);
     }
 
     public static ValidationResult tryPlace(Level level, Player player, BeltPathPlanner.BeltPlan plan) {
@@ -97,13 +111,11 @@ public final class BeltPlacer {
             return validation;
         }
 
-        // 1. Place all required shafts first
         for (BeltPathPlanner.BeltSegment segment : plan.segments()) {
             placeShaftIfNeeded(level, segment.from(), segment);
             placeShaftIfNeeded(level, segment.to(), segment);
         }
 
-        // 2. Connect each segment with Create's BeltConnectorItem.createBelts
         for (BeltPathPlanner.BeltSegment segment : plan.segments()) {
             if (!BeltConnectorItem.canConnect(level, segment.from(), segment.to())) {
                 return ValidationResult.fail("Create rejected belt connection between "
@@ -112,13 +124,11 @@ public final class BeltPlacer {
             BeltConnectorItem.createBelts(level, segment.from(), segment.to());
         }
 
-        // 3. Consume items in Survival
         if (!player.isCreative()) {
-            consumeItem(player.getInventory(), AllBlocks.SHAFT.asItem(), validation.requiredShafts());
-            consumeItem(player.getInventory(), AllItems.BELT_CONNECTOR.get(), validation.requiredBelts());
+            PlacementCost.consumeFromInventory(player.getInventory(), AllBlocks.SHAFT.asItem(), validation.requiredShafts());
+            PlacementCost.consumeFromInventory(player.getInventory(), AllItems.BELT_CONNECTOR.get(), validation.requiredBelts());
         }
 
-        // 4. Play placement sound at the end position
         BlockPos endPos = plan.segments().get(plan.segments().size() - 1).to();
         SoundType sound = AllBlocks.BELT.getDefaultState().getSoundType(level, endPos, player);
         level.playSound(null, endPos, sound.getPlaceSound(), SoundSource.BLOCKS,
@@ -135,28 +145,5 @@ public final class BeltPlacer {
         BlockState shaftState = AllBlocks.SHAFT.getDefaultState()
                 .setValue(ShaftBlock.AXIS, segment.shaftAxis());
         level.setBlock(pos, shaftState, Block.UPDATE_ALL);
-    }
-
-    private static int countItem(Inventory inventory, Item item) {
-        int count = 0;
-        for (int i = 0; i < inventory.getContainerSize(); i++) {
-            ItemStack stack = inventory.getItem(i);
-            if (stack.is(item)) {
-                count += stack.getCount();
-            }
-        }
-        return count;
-    }
-
-    private static void consumeItem(Inventory inventory, Item item, int amount) {
-        int remaining = amount;
-        for (int i = 0; i < inventory.getContainerSize() && remaining > 0; i++) {
-            ItemStack stack = inventory.getItem(i);
-            if (stack.is(item)) {
-                int take = Math.min(remaining, stack.getCount());
-                stack.shrink(take);
-                remaining -= take;
-            }
-        }
     }
 }

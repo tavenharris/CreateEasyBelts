@@ -9,7 +9,8 @@ import java.util.Optional;
 
 /**
  * Pure geometry planner that computes straight, 45-degree sloped, slope+straight,
- * 90-degree turning, and 3D sloped-turn Create belt paths between a start and end BlockPos.
+ * 90-degree turning, and 3D sloped-turn Create belt paths—automatically chaining
+ * segments when a leg exceeds {@code maxBeltLength}.
  */
 public final class BeltPathPlanner {
 
@@ -42,7 +43,7 @@ public final class BeltPathPlanner {
     }
 
     /**
-     * Plans 1 to 3 belt segments from {@code start} to {@code end}.
+     * Plans 1 or more chained belt segments from {@code start} to {@code end}.
      * Supports straight horizontal belts, 45-degree slopes, slope-then-straight transitions,
      * 90-degree L-turns (with Belt 2 occupying the corner), and 3D sloped turns.
      */
@@ -59,18 +60,17 @@ public final class BeltPathPlanner {
             return BeltPlan.invalid("Purely vertical belts are not supported.");
         }
 
-        // Single horizontal axis (straight, 45-degree slope, or slope + straight)
+        int safeMax = Math.max(2, maxBeltLength);
+
         if (dx == 0 || dz == 0) {
-            return planSingleAxis(start, end, dx, dy, dz, maxBeltLength);
+            return planSingleAxis(start, end, dx, dy, dz, safeMax);
         }
 
-        // 90-degree L-turn on same Y level
         if (dy == 0) {
-            return planTurn(start, end, dx, dz, preferredDir, maxBeltLength);
+            return planTurn(start, end, dx, dz, preferredDir, safeMax);
         }
 
-        // 3D sloped turn (slope + optional straight + 90-degree turn)
-        return planSlopedTurn(start, end, dx, dy, dz, preferredDir, maxBeltLength);
+        return planSlopedTurn(start, end, dx, dy, dz, preferredDir, safeMax);
     }
 
     private static BeltPlan planSingleAxis(BlockPos start, BlockPos end, int dx, int dy, int dz, int maxBeltLength) {
@@ -78,28 +78,19 @@ public final class BeltPathPlanner {
         int absDy = Math.abs(dy);
         Direction.Axis shaftAxis = dx != 0 ? Direction.Axis.Z : Direction.Axis.X;
 
-        // Pure horizontal or pure 45-degree slope
         if (absDy == 0 || absDy == horizontalSpan) {
-            int blockCount = horizontalSpan + 1;
-            if (blockCount > maxBeltLength) {
-                return BeltPlan.invalid("Belt exceeds maximum length of " + maxBeltLength + " blocks.");
-            }
-            return BeltPlan.valid(List.of(buildSegment(start, end, shaftAxis)));
+            List<BeltSegment> segments = new ArrayList<>();
+            appendChainedSegments(segments, start, end, shaftAxis, maxBeltLength);
+            return BeltPlan.valid(segments);
         }
 
         if (absDy > horizontalSpan) {
             return BeltPlan.invalid("Slope is steeper than 45 degrees.");
         }
 
-        // Slope up/down first, then straight horizontal belt to end
         int straightBlocks = horizontalSpan - absDy;
         if (straightBlocks < 2) {
             return BeltPlan.invalid("Need at least 2 horizontal blocks after the slope.");
-        }
-
-        int slopeBlocks = absDy + 1;
-        if (slopeBlocks > maxBeltLength || straightBlocks > maxBeltLength) {
-            return BeltPlan.invalid("Belt segment exceeds maximum length of " + maxBeltLength + " blocks.");
         }
 
         int stepX = Integer.signum(dx);
@@ -108,9 +99,10 @@ public final class BeltPathPlanner {
         BlockPos slopeEnd = start.offset(stepX * absDy, dy, stepZ * absDy);
         BlockPos straightStart = slopeEnd.offset(stepX, 0, stepZ);
 
-        BeltSegment slopeSeg = buildSegment(start, slopeEnd, shaftAxis);
-        BeltSegment straightSeg = buildSegment(straightStart, end, shaftAxis);
-        return BeltPlan.valid(List.of(slopeSeg, straightSeg));
+        List<BeltSegment> segments = new ArrayList<>();
+        appendChainedSegments(segments, start, slopeEnd, shaftAxis, maxBeltLength);
+        appendChainedSegments(segments, straightStart, end, shaftAxis, maxBeltLength);
+        return BeltPlan.valid(segments);
     }
 
     private static BeltPlan planTurn(
@@ -124,33 +116,30 @@ public final class BeltPathPlanner {
         int absDx = Math.abs(dx);
         int absDz = Math.abs(dz);
 
-        boolean xFirstValid = absDx >= 2 && absDx <= maxBeltLength && (absDz + 1) <= maxBeltLength;
-        boolean zFirstValid = absDz >= 2 && absDz <= maxBeltLength && (absDx + 1) <= maxBeltLength;
+        boolean xFirstValid = absDx >= 2;
+        boolean zFirstValid = absDz >= 2;
 
         if (!xFirstValid && !zFirstValid) {
-            if (absDx == 1 && absDz == 1) {
-                return BeltPlan.invalid("Turn requires at least 2 blocks along one axis.");
-            }
-            return BeltPlan.invalid("Belt segment exceeds maximum length of " + maxBeltLength + " blocks.");
+            return BeltPlan.invalid("Turn requires at least 2 blocks along one axis.");
         }
 
         boolean useXFirst = (xFirstValid && zFirstValid)
                 ? preferredDir.getAxis() == Direction.Axis.X
                 : xFirstValid;
 
+        List<BeltSegment> segments = new ArrayList<>();
         if (useXFirst) {
             BlockPos corner = new BlockPos(end.getX(), start.getY(), start.getZ());
             BlockPos belt1End = corner.offset(-Integer.signum(dx), 0, 0);
-            BeltSegment leg1 = buildSegment(start, belt1End, Direction.Axis.Z);
-            BeltSegment leg2 = buildSegment(corner, end, Direction.Axis.X);
-            return BeltPlan.valid(List.of(leg1, leg2));
+            appendChainedSegments(segments, start, belt1End, Direction.Axis.Z, maxBeltLength);
+            appendChainedSegments(segments, corner, end, Direction.Axis.X, maxBeltLength);
         } else {
             BlockPos corner = new BlockPos(start.getX(), start.getY(), end.getZ());
             BlockPos belt1End = corner.offset(0, 0, -Integer.signum(dz));
-            BeltSegment leg1 = buildSegment(start, belt1End, Direction.Axis.X);
-            BeltSegment leg2 = buildSegment(corner, end, Direction.Axis.Z);
-            return BeltPlan.valid(List.of(leg1, leg2));
+            appendChainedSegments(segments, start, belt1End, Direction.Axis.X, maxBeltLength);
+            appendChainedSegments(segments, corner, end, Direction.Axis.Z, maxBeltLength);
         }
+        return BeltPlan.valid(segments);
     }
 
     private static BeltPlan planSlopedTurn(
@@ -173,7 +162,7 @@ public final class BeltPathPlanner {
             if (absDy > Math.max(absDx, absDz)) {
                 return BeltPlan.invalid("Slope is steeper than 45 degrees.");
             }
-            return BeltPlan.invalid("Cannot fit a valid sloped turn within length limits.");
+            return BeltPlan.invalid("Cannot fit a valid sloped turn here.");
         }
 
         boolean useXFirst = (xFirst != null && zFirst != null)
@@ -194,23 +183,12 @@ public final class BeltPathPlanner {
     ) {
         int absDy = Math.abs(dy);
         int firstSpan = xFirst ? Math.abs(dx) : Math.abs(dz);
-        int secondSpan = xFirst ? Math.abs(dz) : Math.abs(dx);
 
-        // First leg needs either:
-        // - firstSpan == absDy + 1 (slope ends 1 block before corner)
-        // - firstSpan >= absDy + 3 (slope + >=2-block horizontal belt ending 1 before corner)
         if (firstSpan < absDy + 1 || firstSpan == absDy + 2) {
             return null;
         }
 
-        int slopeBlocks = absDy + 1;
         int straightBlocks = firstSpan - absDy - 1;
-        int turnBlocks = secondSpan + 1;
-
-        if (slopeBlocks > maxBeltLength || straightBlocks > maxBeltLength || turnBlocks > maxBeltLength) {
-            return null;
-        }
-
         int stepX = xFirst ? Integer.signum(dx) : 0;
         int stepZ = xFirst ? 0 : Integer.signum(dz);
         Direction.Axis firstAxis = xFirst ? Direction.Axis.Z : Direction.Axis.X;
@@ -221,17 +199,50 @@ public final class BeltPathPlanner {
                 ? new BlockPos(end.getX(), end.getY(), start.getZ())
                 : new BlockPos(start.getX(), end.getY(), end.getZ());
 
-        List<BeltSegment> segments = new ArrayList<>(3);
-        segments.add(buildSegment(start, slopeEnd, firstAxis));
+        List<BeltSegment> segments = new ArrayList<>();
+        appendChainedSegments(segments, start, slopeEnd, firstAxis, maxBeltLength);
 
         if (straightBlocks >= 2) {
             BlockPos straightStart = slopeEnd.offset(stepX, 0, stepZ);
             BlockPos straightEnd = corner.offset(-stepX, 0, -stepZ);
-            segments.add(buildSegment(straightStart, straightEnd, firstAxis));
+            appendChainedSegments(segments, straightStart, straightEnd, firstAxis, maxBeltLength);
         }
 
-        segments.add(buildSegment(corner, end, secondAxis));
+        appendChainedSegments(segments, corner, end, secondAxis, maxBeltLength);
         return segments;
+    }
+
+    /**
+     * Splits a straight or 45-degree sloped span into chained segments of at most
+     * {@code maxBeltLength} blocks each, ensuring every segment has at least 2 blocks.
+     */
+    private static void appendChainedSegments(
+            List<BeltSegment> out,
+            BlockPos from,
+            BlockPos to,
+            Direction.Axis shaftAxis,
+            int maxBeltLength
+    ) {
+        int stepX = Integer.signum(to.getX() - from.getX());
+        int stepY = Integer.signum(to.getY() - from.getY());
+        int stepZ = Integer.signum(to.getZ() - from.getZ());
+        int totalBlocks = Math.max(Math.abs(to.getX() - from.getX()),
+                Math.max(Math.abs(to.getY() - from.getY()), Math.abs(to.getZ() - from.getZ()))) + 1;
+
+        int offset = 0;
+        while (offset < totalBlocks) {
+            int remaining = totalBlocks - offset;
+            int chunkBlocks = Math.min(remaining, maxBeltLength);
+            if (remaining > maxBeltLength && remaining - maxBeltLength == 1 && maxBeltLength >= 3) {
+                chunkBlocks = maxBeltLength - 1;
+            }
+
+            BlockPos chunkFrom = from.offset(stepX * offset, stepY * offset, stepZ * offset);
+            int endOffset = offset + chunkBlocks - 1;
+            BlockPos chunkTo = from.offset(stepX * endOffset, stepY * endOffset, stepZ * endOffset);
+            out.add(buildSegment(chunkFrom, chunkTo, shaftAxis));
+            offset += chunkBlocks;
+        }
     }
 
     private static BeltSegment buildSegment(BlockPos from, BlockPos to, Direction.Axis shaftAxis) {

@@ -117,7 +117,29 @@ class BeltPathPlannerTest {
     }
 
     @Test
-    void exceedsMaxLengthIsRejected() {
+    void longStraightBeltChainsIntoMultipleSegments() {
+        // 0..44 inclusive = 45 blocks -> 20 + 20 + 5
+        BeltPathPlanner.BeltPlan plan = BeltPathPlanner.plan(
+                new BlockPos(0, 64, 0),
+                new BlockPos(44, 64, 0),
+                Direction.EAST,
+                20
+        );
+
+        assertTrue(plan.isValid());
+        assertEquals(3, plan.segments().size());
+        assertEquals(20, plan.segments().get(0).blocks().size());
+        assertEquals(20, plan.segments().get(1).blocks().size());
+        assertEquals(5, plan.segments().get(2).blocks().size());
+        assertEquals(new BlockPos(19, 64, 0), plan.segments().get(0).to());
+        assertEquals(new BlockPos(20, 64, 0), plan.segments().get(1).from());
+        assertEquals(new BlockPos(40, 64, 0), plan.segments().get(2).from());
+        assertEquals(new BlockPos(44, 64, 0), plan.segments().get(2).to());
+    }
+
+    @Test
+    void chainingAvoidsSingleBlockRemainder() {
+        // 0..20 inclusive = 21 blocks with max 20 -> 19 + 2 (never 20 + 1)
         BeltPathPlanner.BeltPlan plan = BeltPathPlanner.plan(
                 new BlockPos(0, 64, 0),
                 new BlockPos(20, 64, 0),
@@ -125,8 +147,43 @@ class BeltPathPlannerTest {
                 20
         );
 
-        // 0..20 inclusive is 21 blocks > 20
-        assertFalse(plan.isValid());
+        assertTrue(plan.isValid());
+        assertEquals(2, plan.segments().size());
+        assertEquals(19, plan.segments().get(0).blocks().size());
+        assertEquals(2, plan.segments().get(1).blocks().size());
+        assertEquals(new BlockPos(18, 64, 0), plan.segments().get(0).to());
+        assertEquals(new BlockPos(19, 64, 0), plan.segments().get(1).from());
+        assertEquals(new BlockPos(20, 64, 0), plan.segments().get(1).to());
+    }
+
+    @Test
+    void longSlopedBeltChainsIntoMultipleSegments() {
+        // 0..24 inclusive = 25 blocks at 45 degrees -> 20 + 5
+        BeltPathPlanner.BeltPlan plan = BeltPathPlanner.plan(
+                new BlockPos(0, 64, 0),
+                new BlockPos(24, 88, 0),
+                Direction.EAST,
+                20
+        );
+
+        assertTrue(plan.isValid());
+        assertEquals(2, plan.segments().size());
+        assertEquals(20, plan.segments().get(0).blocks().size());
+        assertEquals(5, plan.segments().get(1).blocks().size());
+    }
+
+    @Test
+    void longTurnChainsBothLegs() {
+        // dx = 25 (leg 1: 25 blocks -> 20 + 5), dz = 24 (leg 2: 25 blocks -> 20 + 5)
+        BeltPathPlanner.BeltPlan plan = BeltPathPlanner.plan(
+                new BlockPos(0, 64, 0),
+                new BlockPos(25, 64, 24),
+                Direction.EAST,
+                20
+        );
+
+        assertTrue(plan.isValid());
+        assertEquals(4, plan.segments().size());
     }
 
     @Test
