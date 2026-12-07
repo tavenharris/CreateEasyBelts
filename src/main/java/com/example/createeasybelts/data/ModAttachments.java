@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * Registers transient player attachments used to track Easy Belt selections.
+ * Registers player attachments used to track Easy Belt selections and toggle state.
  */
 public final class ModAttachments {
 
@@ -21,6 +21,10 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<Optional<EasyBeltSelection>>> EASY_BELT_SELECTION =
             ATTACHMENT_TYPES.register("easy_belt_selection",
                     () -> AttachmentType.<Optional<EasyBeltSelection>>builder(Optional::empty).build());
+
+    public static final Supplier<AttachmentType<Boolean>> EASY_PLACE_ENABLED =
+            ATTACHMENT_TYPES.register("easy_place_enabled",
+                    () -> AttachmentType.builder(() -> true).build());
 
     private ModAttachments() {
     }
@@ -35,5 +39,13 @@ public final class ModAttachments {
 
     public static void setSelection(Player player, Optional<EasyBeltSelection> selection) {
         player.setData(EASY_BELT_SELECTION, selection);
+    }
+
+    public static boolean isEasyPlaceEnabled(Player player) {
+        return Boolean.TRUE.equals(player.getData(EASY_PLACE_ENABLED));
+    }
+
+    public static void setEasyPlaceEnabled(Player player, boolean enabled) {
+        player.setData(EASY_PLACE_ENABLED, enabled);
     }
 }

@@ -34,7 +34,9 @@ public record SyncSelectionPayload(Optional<EasyBeltSelection> selection) implem
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(TYPE, STREAM_CODEC, SyncSelectionPayload::handleClient);
+        var registrar = event.registrar("1");
+        registrar.playToClient(TYPE, STREAM_CODEC, SyncSelectionPayload::handleClient);
+        registrar.playToServer(ToggleEasyPlacePayload.TYPE, ToggleEasyPlacePayload.STREAM_CODEC, ToggleEasyPlacePayload::handleServer);
     }
 
     public static void send(ServerPlayer player, Optional<EasyBeltSelection> selection) {

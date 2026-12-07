@@ -51,19 +51,15 @@ public final class BeltInteractionHandler {
         }
 
         Player player = event.getEntity();
+        if (!ModAttachments.isEasyPlaceEnabled(player)) {
+            return;
+        }
         Level level = event.getLevel();
         BlockPos clickedPos = event.getPos();
         BlockState clickedState = level.getBlockState(clickedPos);
         Optional<EasyBeltSelection> current = ModAttachments.getSelection(player);
 
         if (current.isEmpty() && toolMode == EasyBeltSelection.ToolMode.BELT && ShaftBlock.isShaft(clickedState)) {
-            return;
-        }
-
-        // For Chutes and Pipes, require Sneak + Right-Click to begin two-click placement
-        if (current.isEmpty()
-                && (toolMode == EasyBeltSelection.ToolMode.CHUTE || toolMode == EasyBeltSelection.ToolMode.PIPE)
-                && !player.isShiftKeyDown()) {
             return;
         }
 
@@ -206,7 +202,7 @@ public final class BeltInteractionHandler {
             return;
         }
         Player player = event.getEntity();
-        if (!player.isShiftKeyDown() || ModAttachments.getSelection(player).isEmpty()) {
+        if (!ModAttachments.isEasyPlaceEnabled(player) || !player.isShiftKeyDown() || ModAttachments.getSelection(player).isEmpty()) {
             return;
         }
 
