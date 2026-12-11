@@ -26,7 +26,7 @@ jobs:
       - name: Save mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: create-easy-belts-jar
+          name: create-easy-building-jar
           path: |
             build/libs/*.jar
             !build/libs/*-sources.jar
@@ -46,7 +46,7 @@ jobs:
       - name: Download built JAR
         uses: actions/download-artifact@v4
         with:
-          name: create-easy-belts-jar
+          name: create-easy-building-jar
           path: dist
       - name: Read gradle.properties metadata
         id: meta
@@ -79,7 +79,7 @@ jobs:
         run: |
           gh release create "v${{ steps.meta.outputs.mod_version }}-$RUN_ID-$RUN_ATTEMPT" dist/*.jar \
             --target "$COMMIT_SHA" \
-            --title "Create Easy Belts ${{ steps.meta.outputs.mod_version }}" \
+            --title "Create: Easy Building ${{ steps.meta.outputs.mod_version }}" \
             --notes "${{ steps.changelog.outputs.text }}"
       - name: Publish to Modrinth
         uses: Kir-Antipov/mc-publish@v3.3
@@ -87,7 +87,7 @@ jobs:
           modrinth-id: ${{ vars.MODRINTH_PROJECT_ID || secrets.MODRINTH_PROJECT_ID }}
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           files: dist/*.jar
-          name: "Create Easy Belts ${{ steps.meta.outputs.mod_version }}"
+          name: "Create: Easy Building ${{ steps.meta.outputs.mod_version }}"
           version: "${{ steps.meta.outputs.mod_version }}"
           version-type: release
           loaders: neoforge

@@ -1,44 +1,39 @@
-# Create Easy Belts
+# Create: Easy Building
 
-A **Minecraft 1.21.1 (NeoForge)** addon for **Create 6.0** that brings Satisfactory-style two-click building to Create factories—auto-placing shafts, belts, funnels, chutes, and fluid pipes with a live particle preview and Create-native cost HUD.
+A **Minecraft 1.21.1 (NeoForge)** addon for **Create 6.0** that brings Satisfactory-style rapid building to Survival: 2D `10×10` wall/floor Zooping with weighted hotbar palettes, one-click Toolbox-to-Hotbar radial loading, and two-click belts, auto-funnels, chute stacks, and fluid pipes.
+
+*(Looking for the Engineer's Goggles throughput HUD & Production Rate Planner? Those have been split out into the companion mod **Create: Rate Planner**.)*
 
 ## Features
 
-### Two-Click Mechanical Belts
-- **Auto-Shafts & Belts**: Hold Create's **Mechanical Belt** (`create:belt_connector`), right-click the start position, and right-click the end position. Properly oriented **Shafts** are placed automatically and connected with **Mechanical Belts**.
-- **Infinite-Length Belt Chaining**: Paths longer than Create's `maxBeltLength` config (default 20 blocks) are automatically split into chained segments end-to-end.
-- **90° Turns**: Click diagonally offset points on the same Y level to place an L-shaped two-belt turn where the second belt occupies the corner so items flow smoothly from start to finish.
-- **Sloped & Slope-to-Straight Paths**: Supports 45° slopes (up or down), slope-then-straight transitions, and 3D sloped turns.
-- **Auto-Funnels**: Right-clicking a horizontal face of a chest, barrel, depot, basin, or machine automatically places an **Andesite or Brass Funnel** (extracting at the start, inserting at the end) if available in your inventory.
-- **Funnel-Below Targeting**: Right-clicking an existing Funnel with a Mechanical Belt targets the block directly below the funnel.
-- **Vanilla Compatible**: Clicking an existing Shaft with no active selection uses Create's standard belt linking, and existing matching shafts at endpoints are reused.
+### 2D Plane Zooping (Up to 10×10)
+- **Walls, Floors & Ceilings**: Hold any building block (stone, bricks, glass, girders, casings, stairs, slabs, etc.) with Easy Building toggled ON (`V`). Right-click to set the start block, aim along the floor or look upward into the air for a vertical wall (clamped to `10×10`), and right-click again—even in mid-air—to place the entire rectangle at once.
+- **Weighted Palette Zoop (`B`)**: Toggle **Palette Zoop** (`B`) to randomly mix all building blocks in **Hotbar Slots 1–8** (duplicate blocks in multiple slots weight the mix, e.g., 4× Stone Bricks + 2× Andesite + 2× Cracked Stone Bricks).
+- **Normal Build Reach**: The first click uses normal vanilla reach; Zooping projects cleanly along the active 2D plane up to `10×10`.
 
-### Two-Click Chute Stacks
-- Hold **Chutes** (`create:chute`), **Sneak + Right-Click** the start block, then **Right-Click** vertically above or below to place a full vertical chute column in one action.
+### Toolbox Integration
+- **Toolbox-to-Hotbar Radial Menu (`Hold G`)**: Hold `G` to open a radial menu of nearby Create **Toolboxes**. Selecting a Toolbox safely moves non-toolbox items to your main inventory and equips all 8 Toolbox compartments into **Hotbar Slots 1–8** using Create's native Toolbox linking.
+- **Auto-Pull from Toolboxes**: Zooping, Belts, Chutes, and Pipes automatically count and pull required materials from nearby Create Toolboxes in addition to your inventory.
 
-### Two-Click Fluid Pipes
-- Hold **Fluid Pipes** (`create:fluid_pipe`), **Sneak + Right-Click** the start block, then **Right-Click** the destination to route straight, L-turn, or 3D pipe runs.
-- Automatically inserts oriented **Mechanical Pumps** every 16 straight blocks when pumps are available in your inventory.
+### Two-Click Logistics (Belts, Chutes & Fluid Pipes)
+- **Mechanical Belts**: Auto-places shafts and straight, 45° sloped, slope-to-straight, 90° L-turning, 3D sloped-turn, and infinite-length chained belts, plus **Auto-Funnels** on containers and funnel-below targeting.
+- **Chute Stacks**: Two-click vertical Chute columns.
+- **Fluid Pipes**: Two-click straight, L-turn, and 3D Fluid Pipe runs with automatic Mechanical Pumps every 16 straight blocks.
 
-### Preview, Cost HUD & Controls
-- **Continuous Particle Preview**: Shows a continuous vanilla dust particle line (cyan start, gold endpoints/pumps, green valid path, red invalid/obstructed).
-- **Create-Style Cost HUD**: Displays required item counts above the hotbar using Create's `HOTSLOT` frames and `Can Connect ✔` / error status.
-- **Survival Mode Safe**: Validates obstructions and inventory before placing (no partial placements), consuming exact item counts.
-- **Quick Cancel**: **Sneak + Right-Click** in the air or switch away from the active item to clear your selection.
+### Controls
+- `V` — Toggle Easy Building **ON / OFF (Vanilla)**
+- `B` — Toggle **Palette Zoop (Slots 1–8)**
+- `G` *(Hold)* — Open **Toolbox-to-Hotbar Radial Menu**
+- **Sneak + Right-Click Air** — Cancel active selection
 
 ## Building & Testing
 
 Requires **JDK 21** (Gradle 8.10.2).
 
 ```bash
-# Run unit tests and build the mod jar
-JAVA_HOME=$(/usr/libexec/java_home -v 21) ./gradlew test build
-
-# Launch Minecraft client with Create for in-game testing
+JAVA_HOME=$(/usr/libexec/java_home -v 21) ./gradlew test build --no-daemon
 JAVA_HOME=$(/usr/libexec/java_home -v 21) ./gradlew runClient
 ```
-
-The compiled mod jar is output to `build/libs/createeasybelts-0.1.0.jar`.
 
 ## License
 
