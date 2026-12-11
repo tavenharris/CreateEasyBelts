@@ -1,5 +1,6 @@
 package com.example.createeasybelts.client;
 
+import com.example.createeasybelts.compat.JeiCompat;
 import com.example.createeasybelts.goggles.RecipeChainSolver;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -43,6 +44,7 @@ public class ProductionPlannerScreen extends Screen {
     private int stepScroll = 0;
 
     private final List<CycleButtonArea> cycleButtons = new ArrayList<>();
+    private final List<StepRowArea> stepRows = new ArrayList<>();
 
     private record CycleButtonArea(int x, int y, int w, int h, Item item) {
         boolean contains(double mx, double my) {
@@ -50,8 +52,21 @@ public class ProductionPlannerScreen extends Screen {
         }
     }
 
+    private record StepRowArea(int x, int y, int w, int h, Item item) {
+        boolean contains(double mx, double my) {
+            return mx >= x && mx <= x + w && my >= y && my <= y + h;
+        }
+    }
+
     public ProductionPlannerScreen() {
         super(Component.literal("Production Rate Planner"));
+    }
+
+    public ProductionPlannerScreen(Item initialItem) {
+        this();
+        if (initialItem != null && initialItem != Items.AIR) {
+            this.selectedItem = initialItem;
+        }
     }
 
     @Override
@@ -196,6 +211,7 @@ public class ProductionPlannerScreen extends Screen {
         g.renderOutline(rightLeft, rightTop, rightW, rightH, 0xFF333948);
 
         cycleButtons.clear();
+        stepRows.clear();
         if (currentPlan != null) {
             int stepRowH = 24;
             int maxStepRows = rightH / stepRowH;
@@ -205,16 +221,24 @@ public class ProductionPlannerScreen extends Screen {
                 RecipeChainSolver.ProductionStep step = steps.get(stepScroll + i);
                 int ry = rightTop + 3 + i * stepRowH;
                 int indent = Math.min(3, step.depth()) * 10;
+                int maxTextW = rightW - 23 - indent - (step.alternativeCount() > 1 ? 34 : 8);
 
                 g.renderItem(new ItemStack(step.outputItem()), rightLeft + 4 + indent, ry + 2);
-                String outText = String.format(Locale.ROOT, "%.1f/m %s",
-                        step.targetPerMin(),
-                        font.plainSubstrByWidth(step.outputItem().getDescription().getString(), 88));
-                g.drawString(font, outText, rightLeft + 23 + indent, ry + 2, 0xFFFFFFFF, false);
+                String itemLabel = step.outputItem().getDescription().getString();
+                if (step.sourceLabel().isPresent()) {
+                    itemLabel += " (" + step.sourceLabel().get() + ")";
+                }
+                String outText = String.format(Locale.ROOT, "%.1f/m %s", step.targetPerMin(), itemLabel);
+                outText = font.plainSubstrByWidth(outText, maxTextW);
+                g.drawString(font, outText, rightLeft + 23 + indent, ry + 2,
+                        step.sourceLabel().isPresent() ? 0xFFFFD866 : 0xFFFFFFFF, false);
 
                 String machineText = String.format(Locale.ROOT, "%dx %s (%.0f SU, belt >=%.0f RPM)",
                         step.machineCount(), step.machine().displayName, step.stressUnits(), step.minBeltRpm());
+                machineText = font.plainSubstrByWidth(machineText, maxTextW);
                 g.drawString(font, machineText, rightLeft + 23 + indent, ry + 12, 0xFF66D9EF, false);
+
+                stepRows.add(new StepRowArea(rightLeft, ry, rightW - (step.alternativeCount() > 1 ? 32 : 4), stepRowH, step.outputItem()));
 
                 if (step.alternativeCount() > 1) {
                     int bx = rightLeft + rightW - 28;
@@ -285,6 +309,11 @@ public class ProductionPlannerScreen extends Screen {
             if (area.contains(mouseX, mouseY)) {
                 recipeOverrides.merge(area.item(), 1, Integer::sum);
                 recompute();
+                return true;
+            }
+        }
+        for (StepRowArea row : stepRows) {
+            if (row.contains(mouseX, mouseY) && JeiCompat.showRecipesFor(row.item())) {
                 return true;
             }
         }

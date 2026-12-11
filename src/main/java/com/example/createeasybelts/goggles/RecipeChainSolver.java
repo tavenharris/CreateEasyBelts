@@ -23,6 +23,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -98,8 +99,18 @@ public final class RecipeChainSolver {
             Item outputItem,
             double outputCount,
             int durationTicks,
-            List<IngredientCost> inputs
+            List<IngredientCost> inputs,
+            Optional<String> sourceLabel
     ) {
+        public RecipeOption(
+                MachineKind machine,
+                Item outputItem,
+                double outputCount,
+                int durationTicks,
+                List<IngredientCost> inputs
+        ) {
+            this(machine, outputItem, outputCount, durationTicks, inputs, Optional.empty());
+        }
     }
 
     public record ProductionStep(
@@ -112,7 +123,8 @@ public final class RecipeChainSolver {
             int machineCount,
             double stressUnits,
             double minBeltRpm,
-            int depth
+            int depth,
+            Optional<String> sourceLabel
     ) {
     }
 
@@ -193,7 +205,8 @@ public final class RecipeChainSolver {
                 machineCount,
                 su,
                 minBeltRpm,
-                depth
+                depth,
+                option.sourceLabel()
         ));
 
         visiting.add(item);

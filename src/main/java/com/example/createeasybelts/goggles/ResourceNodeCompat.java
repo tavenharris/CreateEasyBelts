@@ -11,6 +11,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Optional integration with {@code createresourcenode} so the Production Rate Planner
@@ -100,12 +101,14 @@ public final class ResourceNodeCompat {
             }
 
             double outputPerCycle = dropCount * def.dropMultiplier();
+            String nodeLabel = "from " + nodeItem.getDescription().getString();
             RecipeChainSolver.RecipeOption option = new RecipeChainSolver.RecipeOption(
                     RecipeChainSolver.MachineKind.DRILL,
                     def.dropItem(),
                     outputPerCycle,
                     0,
-                    List.of(new RecipeChainSolver.IngredientCost(nodeItem, 1))
+                    List.of(new RecipeChainSolver.IngredientCost(nodeItem, 1)),
+                    Optional.of(nodeLabel)
             );
             index.computeIfAbsent(def.dropItem(), k -> new ArrayList<>()).add(option);
         }
