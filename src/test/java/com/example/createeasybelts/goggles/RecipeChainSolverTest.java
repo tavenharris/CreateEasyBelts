@@ -66,4 +66,52 @@ class RecipeChainSolverTest {
         assertEquals(1, result.steps().size());
         assertEquals(10.0, result.rawInputsPerMin().get(Items.IRON_INGOT), 0.001);
     }
+
+    @Test
+    void drillRateMatchesCreateResourceNodeFormula() {
+        assertEquals(0.0, ResourceNodeCompat.calculateDrillCyclesPerMinute(0.0f, 24.0f), 0.001);
+        // At 64 RPM, hardness 24.0: breakSpeed = 0.64, progressPerStep = 1 -> 10 steps,
+        // ticksPerStep = (int)(24.0 / 0.64) + 1 = 38 -> ticksPerCycle = 380 -> 1200 / 380 = 3.15789
+        assertEquals(1200.0 / 380.0, ResourceNodeCompat.calculateDrillCyclesPerMinute(64.0f, 24.0f), 0.001);
+        // Higher RPM produces faster cycles
+        assertTrue(ResourceNodeCompat.calculateDrillCyclesPerMinute(256.0f, 24.0f)
+                > ResourceNodeCompat.calculateDrillCyclesPerMinute(64.0f, 24.0f));
+    }
+
+    @Test
+    void solvesIronSheetFromResourceNodeDrill() {
+        Item ironNode = Items.BEDROCK;
+        Item ironSheet = Items.HEAVY_WEIGHTED_PRESSURE_PLATE;
+
+        RecipeChainSolver.RecipeLookup lookup = item -> {
+            if (item == ironSheet) {
+                return List.of(new RecipeChainSolver.RecipeOption(
+                        RecipeChainSolver.MachineKind.PRESS, ironSheet, 1.0, 0,
+                        List.of(new RecipeChainSolver.IngredientCost(Items.IRON_INGOT, 1))
+                ));
+            }
+            if (item == Items.IRON_INGOT) {
+                return List.of(new RecipeChainSolver.RecipeOption(
+                        RecipeChainSolver.MachineKind.FAN, Items.IRON_INGOT, 1.0, 150,
+                        List.of(new RecipeChainSolver.IngredientCost(Items.RAW_IRON, 1))
+                ));
+            }
+            if (item == Items.RAW_IRON) {
+                return List.of(new RecipeChainSolver.RecipeOption(
+                        RecipeChainSolver.MachineKind.DRILL, Items.RAW_IRON, 1.0, 0,
+                        List.of(new RecipeChainSolver.IngredientCost(ironNode, 1))
+                ));
+            }
+            return List.of();
+        };
+
+        RecipeChainSolver.PlanResult result = RecipeChainSolver.solve(
+                ironSheet, 30.0, 64.0f, Map.of(), lookup
+        );
+
+        assertEquals(3, result.steps().size());
+        assertEquals(RecipeChainSolver.MachineKind.DRILL, result.steps().get(2).machine());
+        assertTrue(result.steps().get(2).machineCount() >= 1);
+        assertEquals(30.0, result.rawInputsPerMin().get(ironNode), 0.001);
+    }
 }

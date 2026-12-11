@@ -46,6 +46,7 @@ public final class RecipeChainSolver {
         FAN("Encased Fan", AllBlocks.ENCASED_FAN::get),
         DEPLOYER("Deployer", AllBlocks.DEPLOYER::get),
         SPOUT("Spout", AllBlocks.SPOUT::get),
+        DRILL("Mechanical Drill", AllBlocks.MECHANICAL_DRILL::get),
         CRAFTER("Mechanical Crafter", AllBlocks.MECHANICAL_CRAFTER::get),
         CRAFTING("Crafting", () -> Blocks.CRAFTING_TABLE);
 
@@ -70,6 +71,7 @@ public final class RecipeChainSolver {
                 case SAW -> ThroughputCalculator.cycleRatePerMinute(rpm, Math.max(20, durationTicks));
                 case FAN -> Math.abs(rpm) > 0.001f ? 8.0 : 0.0;
                 case DEPLOYER, CRAFTER -> ThroughputCalculator.cycleRatePerMinute(rpm, 50);
+                case DRILL -> ResourceNodeCompat.calculateDrillCyclesPerMinute(rpm, ResourceNodeCompat.getHardness());
                 case SPOUT -> 20.0;
                 case CRAFTING -> 60.0;
             };
@@ -236,6 +238,8 @@ public final class RecipeChainSolver {
                     .add(new RecipeOption(machine, result.getItem(), outCount, duration, inputs));
         }
 
+        ResourceNodeCompat.appendNodeRecipes(index);
+
         // Prioritize Create processing machines over generic crafting
         for (List<RecipeOption> list : index.values()) {
             list.sort((a, b) -> Integer.compare(machinePriority(a.machine()), machinePriority(b.machine())));
@@ -246,7 +250,7 @@ public final class RecipeChainSolver {
 
     private static int machinePriority(MachineKind kind) {
         return switch (kind) {
-            case MILLSTONE, PRESS, MIXER, SAW, CRUSHING_WHEEL, FAN, DEPLOYER, SPOUT -> 0;
+            case MILLSTONE, PRESS, MIXER, SAW, CRUSHING_WHEEL, FAN, DEPLOYER, SPOUT, DRILL -> 0;
             case CRAFTER -> 1;
             case CRAFTING -> 2;
         };
