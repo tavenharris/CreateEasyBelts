@@ -60,9 +60,9 @@ jobs:
         run: |
           PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
           if [ -n "$PREV_TAG" ]; then
-            NOTES=$(git log "$PREV_TAG..HEAD" --pretty=format:"- %s" --no-merges)
+            NOTES=$(git log "$PREV_TAG..HEAD" --pretty=format:"### %s%n%n%b" --no-merges)
           else
-            NOTES=$(git log -n 10 --pretty=format:"- %s" --no-merges)
+            NOTES=$(git log -n 10 --pretty=format:"### %s%n%n%b" --no-merges)
           fi
           {
             echo "text<<EOF"
