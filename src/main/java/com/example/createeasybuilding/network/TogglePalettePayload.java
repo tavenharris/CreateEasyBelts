@@ -42,8 +42,8 @@ public record TogglePalettePayload(boolean enabled) implements CustomPacketPaylo
             }
             ModAttachments.setPaletteZoopEnabled(serverPlayer, payload.enabled());
             Component msg = payload.enabled()
-                    ? Component.literal("Palette Zoop (Slots 1-8): ON").withStyle(ChatFormatting.GOLD)
-                    : Component.literal("Palette Zoop: OFF (Single Block)").withStyle(ChatFormatting.GRAY);
+                    ? Component.literal("Hotbar Shuffle (Slots 1-8): ON").withStyle(ChatFormatting.GOLD)
+                    : Component.literal("Hotbar Shuffle: OFF").withStyle(ChatFormatting.GRAY);
             serverPlayer.displayClientMessage(msg, true);
         });
     }

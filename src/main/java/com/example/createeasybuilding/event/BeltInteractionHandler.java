@@ -21,9 +21,11 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -32,6 +34,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import java.util.ArrayList;
@@ -104,7 +107,7 @@ public final class BeltInteractionHandler {
                 case BELT -> "Easy Belt";
                 case CHUTE -> "Chute Stack";
                 case PIPE -> "Fluid Pipe";
-                case ZOOP -> ModAttachments.isPaletteZoopEnabled(player) ? "Palette Zoop" : "2D Zoop";
+                case ZOOP -> ModAttachments.isPaletteZoopEnabled(player) ? "Shuffle Zoop" : "2D Zoop";
             };
             player.displayClientMessage(
                     Component.literal(label + " start set at " + startPos.toShortString()
@@ -289,6 +292,40 @@ public final class BeltInteractionHandler {
                             + " (" + result.totalBlocks() + " blocks).").withStyle(ChatFormatting.GREEN),
                     true
             );
+        }
+    }
+
+    @SubscribeEvent
+    public static void onBlockPlaced(BlockEvent.EntityPlaceEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        if (!ModAttachments.isPaletteZoopEnabled(player)) {
+            return;
+        }
+        Inventory inv = player.getInventory();
+        if (inv.selected < 0 || inv.selected >= 8) {
+            return;
+        }
+        ItemStack placedStack = new ItemStack(event.getPlacedBlock().getBlock());
+        if (!ZoopPlacer.isSupportedBuildingBlock(placedStack)) {
+            return;
+        }
+
+        List<Integer> candidates = new ArrayList<>(8);
+        for (int i = 0; i < 8; i++) {
+            if (ZoopPlacer.isSupportedBuildingBlock(inv.getItem(i))) {
+                candidates.add(i);
+            }
+        }
+        if (candidates.isEmpty()) {
+            return;
+        }
+
+        int nextSlot = candidates.get(player.level().getRandom().nextInt(candidates.size()));
+        if (nextSlot != inv.selected) {
+            inv.selected = nextSlot;
+            player.connection.send(new ClientboundSetCarriedItemPacket(nextSlot));
         }
     }
 

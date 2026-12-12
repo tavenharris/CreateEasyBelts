@@ -8,7 +8,7 @@ A **Minecraft 1.21.1 (NeoForge)** addon for **Create 6.0** that brings Satisfact
 
 ### 2D Plane Zooping (Up to 10×10)
 - **Walls, Floors & Ceilings**: Hold any building block (stone, bricks, glass, girders, casings, stairs, slabs, etc.) with Easy Building toggled ON (`V`). Right-click to set the start block, aim along the floor or look upward into the air for a vertical wall (clamped to `10×10`), and right-click again—even in mid-air—to place the entire rectangle at once.
-- **Weighted Palette Zoop (`B`)**: Toggle **Palette Zoop** (`B`) to randomly mix all building blocks in **Hotbar Slots 1–8** (duplicate blocks in multiple slots weight the mix, e.g., 4× Stone Bricks + 2× Andesite + 2× Cracked Stone Bricks).
+- **Hotbar Shuffle (`B`)**: Toggle **Hotbar Shuffle** (`B`) to randomly mix all building blocks in **Hotbar Slots 1–8** during 2D Zooping **and** automatically shuffle your selected hotbar slot across Slots 1–8 after every single block placed manually (duplicate slots weight block percentages, and Slot 9 is left untouched).
 - **Normal Build Reach**: The first click uses normal vanilla reach; Zooping projects cleanly along the active 2D plane up to `10×10`.
 
 ### Toolbox Integration
@@ -22,7 +22,7 @@ A **Minecraft 1.21.1 (NeoForge)** addon for **Create 6.0** that brings Satisfact
 
 ### Controls
 - `V` — Toggle Easy Building **ON / OFF (Vanilla)**
-- `B` — Toggle **Palette Zoop (Slots 1–8)**
+- `B` — Toggle **Hotbar Shuffle (Slots 1–8)**
 - `G` *(Hold)* — Open **Toolbox-to-Hotbar Radial Menu**
 - **Sneak + Right-Click Air** — Cancel active selection
 

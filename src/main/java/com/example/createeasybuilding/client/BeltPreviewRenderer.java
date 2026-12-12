@@ -144,7 +144,7 @@ public final class BeltPreviewRenderer {
 
         String label = validation.errorMessage().orElse(
                 plan.width() + "x" + plan.height()
-                        + (paletteMode ? " (Palette)" : "")
+                        + (paletteMode ? " (Shuffle)" : "")
                         + " \u2714"
         );
         CostOverlayRenderer.update(validation.costs(), label, !validation.valid());
